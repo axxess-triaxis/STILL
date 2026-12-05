@@ -23,9 +23,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: requirements-dev.txt
+      # Locked, hash-checked wheels only: no setup scripts run. STILL itself is not installed;
+      # tests/conftest.py puts src/ on the path.
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install --require-hashes --only-binary :all: -r requirements-dev.txt
       - name: Tests
         run: pytest -q
       - name: Lint SAM template
