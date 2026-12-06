@@ -195,8 +195,14 @@ A staging deploy is refused if `AxxessMcpUrl` is a production AXXESS endpoint.
 ```bash
 sam deploy --region ap-southeast-2 --stack-name still-staging --capabilities CAPABILITY_IAM \
   --resolve-s3 --tags Stage=staging \
-  --parameter-overrides Stage=staging AxxessMcpUrl=https://staging.triaxisventures.com/api/agents/mcp
+  --parameter-overrides Stage=staging AxxessMcpUrl=https://axxess-landing-staging.onrender.com/api/agents/mcp
 ```
+
+AXXESS staging is moving from Vercel to Render (`axxess-landing-staging`, from AXXESS's
+`render.yaml`). Render has no deployment protection, so the staging `AxxessBypassSecret` stays
+empty there; the bypass header and that secret are removed once no AXXESS staging site is on
+Vercel. A production stack is refused if it points at a Render staging host
+(`ProductionNeverTargetsStagingAxxess`).
 
 The staging AXXESS key goes in that stack's own `AxxessApiKeySecretArn` secret, the same way as
 step 2 above.
