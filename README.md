@@ -273,10 +273,11 @@ product.
 <!-- readme-activity:start (generated; edits here are overwritten) -->
 ## Recent changes
 
-<sub>Generated 2026-11-29 from this repository's history, last 14 days. Documentation, dependency and housekeeping changes are left out.</sub>
+<sub>Generated 2026-12-06 from this repository's history, last 14 days. Documentation, dependency and housekeeping changes are left out.</sub>
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | [feat(render): refuse Render staging AXXESS hosts in the production stack (Suite R10)](https://github.com/axxess-triaxis/STILL/pull/18) |
+| 2026-12-06 | [Publish the STILL contract as the still-client package (AXXESS Suite step 6)](https://github.com/axxess-triaxis/STILL/pull/17) |
 | 2026-11-25 | [Weekly README refresh](https://github.com/axxess-triaxis/STILL/pull/14) |
-| 2026-11-20 | [feat(axxess): send customer job results to the AXXESS stack results route](https://github.com/axxess-triaxis/STILL/pull/13) |
 <!-- readme-activity:end -->
