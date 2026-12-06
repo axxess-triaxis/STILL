@@ -1,12 +1,29 @@
+# This repo is two things: the STILL service (src/still, deployed with SAM from template.yaml,
+# never pip-installed) and the still-client package (src/still_client), which is what this file
+# builds. Products install it pinned by tag:
+#   pip install "still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0"
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "still"
-version = "0.1.0"
-description = "STILL: event bus that lets Triaxis Ventures products talk to each other"
+name = "still-client"
+version = "1.0.0"
+description = "STILL event contract: envelope, schemas, registry and producer helper for Triaxis Ventures products"
+readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["jsonschema==4.26.0", "rfc3339-validator==0.1.4"]
+dependencies = ["jsonschema>=4.26,<5", "rfc3339-validator>=0.1.4,<0.2"]
 
 [project.optional-dependencies]
+aws = ["boto3"]
 dev = ["pytest", "boto3", "cfn-lint"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["still_client*"]
+
+[tool.setuptools.package-data]
+still_client = ["registry.json", "schemas/*.json", "schemas/*/*.json", "py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

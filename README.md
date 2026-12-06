@@ -47,7 +47,7 @@ conversations become tasks in Triaxis's own AXXESS Live Beta org.
 | | State |
 |---|---|
 | Event envelope, schema registry, Callismatic `lead.triaged.v1` schema | **Built, tested** |
-| Producer helper `src/still/emit.py` (copyable into any product) | **Built, tested** |
+| `still-client` package (`src/still_client`): envelope, schemas, registry, id namespace, producer helper | **Built, tested**; installable from a `still-client-v*` tag |
 | AXXESS adapter: Callismatic lead -> AXXESS `create_task` over AXXESS's MCP endpoint | **Built, tested** against a local fake of the AXXESS MCP endpoint |
 | Duplicate protection (DynamoDB, per event id) | **Built, tested** with a stubbed DynamoDB |
 | Infrastructure as code (`template.yaml`, AWS SAM) | **Built**, passes `cfn-lint` and `sam validate --lint` |
@@ -117,7 +117,7 @@ its own job record and refuses an unknown job, a mismatched organization or a pr
 ## Event envelope
 
 Every event's EventBridge `detail` is a CloudEvents-style envelope
-(`src/still/schemas/envelope.v1.json`):
+(`src/still_client/schemas/envelope.v1.json`):
 
 ```json
 {"specversion": "1.0", "id": "<uuid5 of source|type|item key>", "source": "triaxis.callismatic",
@@ -125,23 +125,51 @@ Every event's EventBridge `detail` is a CloudEvents-style envelope
 ```
 
 `source` and `type` are copied to EventBridge `Source` and `DetailType` for routing.
-`data` must match `src/still/schemas/<source>/<type>.json`, and every event must be
-listed in `src/still/registry.json`. The id is derived from the producer's item key, so a
+`data` must match `src/still_client/schemas/<source>/<type>.json`, and every event must be
+listed in `src/still_client/registry.json`. The id is derived from the producer's item key, so a
 producer retry gives the same id.
 
 Adding a product: see [docs/ADDING_A_PRODUCT.md](docs/ADDING_A_PRODUCT.md).
+
+## still-client
+
+The contract ships as a Python package, so products depend on it instead of copying
+files. Pin it by tag:
+
+```
+still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0
+```
+
+```python
+from still_client import emit, validate
+emit("triaxis.callismatic", "lead.triaged.v1", data, key=source_ref)  # no-op unless STILL_EVENT_BUS_ARN
+```
+
+Add the `aws` extra (`still-client[aws] @ git+...`) if the product does not already have
+boto3. A contract test in the product can call `still_client.build(...)` or `validate(...)`
+on what it emits, against the schemas in the installed package, instead of keeping its own
+fixture. The STILL service imports the same package in place (`src/still_client` is inside
+the Lambda's `CodeUri: src/`), and `still.envelope` / `still.emit` still work as aliases.
+
+Releasing: bump `version` in `pyproject.toml` and `__version__` in
+`src/still_client/__init__.py`, merge, then push tag `still-client-v<version>`. The
+`still-client release check` workflow installs from that tag into a clean venv. A schema
+change is a new release; products move by bumping their pin.
 
 ## Repo layout
 
 ```
 template.yaml                  SAM: bus, archive, rule, adapter, DLQs, alarms, idempotency table, secret
-src/still/envelope.py          envelope build/validate, registry
-src/still/emit.py              producer helper (boto3 + stdlib only, copy into products)
+src/still_client/              the still-client package (pyproject.toml builds only this)
+  envelope.py                  envelope build/validate, registry
+  emit.py                      producer helper (needs boto3 only when it sends)
+  ids.py                       the one id namespace
+  registry.json                products, what they produce/consume
+  schemas/                     JSON Schemas
+src/still/envelope.py, emit.py aliases of the still_client modules
 src/still/idempotency.py       DynamoDB claim/complete/release per event id
 src/still/adapters/axxess.py   lead -> create_task mapping, AXXESS MCP client
 src/still/handlers.py          Lambda handler(s)
-src/still/registry.json        products, what they produce/consume
-src/still/schemas/             JSON Schemas
 scripts/send_test_event.py     puts one synthetic lead on the deployed bus
 tests/                         pytest
 ```

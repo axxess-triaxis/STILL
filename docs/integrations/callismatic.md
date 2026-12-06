@@ -5,13 +5,13 @@ Applying this needs the founder's go-ahead, a Callismatic PR, and a redeploy.
 
 ## Change
 
-1. Copy `src/still/emit.py` from this repo to `src/callismatic/still_emit.py`
-   (boto3 and the standard library only; a no-op unless `STILL_EVENT_BUS_ARN` is set).
+1. Depend on `still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0`
+   (a no-op unless `STILL_EVENT_BUS_ARN` is set). This replaces the copied `still_emit.py`.
 2. In `src/callismatic/triage.py`, publish right after `record_decision`, in both
    `_decide_and_act` and `_decide_and_act_async`, best-effort like the CRM sync:
 
 ```python
-from .still_emit import emit as _still_emit
+from still_client import emit as _still_emit
 
 
 def _publish_to_still(source_name: str, caller_number: str, triage: CallTriage) -> None:
@@ -51,7 +51,7 @@ def _publish_to_still(source_name: str, caller_number: str, triage: CallTriage) 
 
 AXXESS's "Call with agent" button sends one job to Callismatic (`POST /api/outbound-calls`). When the
 call ends, Callismatic emits `triaxis.callismatic` / `call.completed.v1` (schema in
-`src/still/schemas/triaxis.callismatic/call.completed.v1.json`). It carries the job id, outcome,
+`src/still_client/schemas/triaxis.callismatic/call.completed.v1.json`). It carries the job id, outcome,
 summary, action items, an accepted demo slot and an opt-out flag, and never the transcript or the
 phone number.
 
