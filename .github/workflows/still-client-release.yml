@@ -1,0 +1,31 @@
+name: still-client release check
+
+# When a still-client-v* tag is pushed, prove that products can install it the way
+# they will: pip from git at that tag, into a clean venv.
+on:
+  push:
+    tags: ["still-client-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  install-from-tag:
+    name: install-from-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install from git at the tag
+        env:
+          SPEC: still-client @ git+https://github.com/${{ github.repository }}@${{ github.ref_name }}
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt -r requirements-client.txt
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --no-build-isolation "$SPEC"
+      - name: Smoke test
+        working-directory: ${{ runner.temp }}
+        run: "\"$RUNNER_TEMP/clean/bin/python\" \"$GITHUB_WORKSPACE/scripts/check_client_install.py\""

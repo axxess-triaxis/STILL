@@ -33,3 +33,29 @@ jobs:
         run: pytest -q
       - name: Lint SAM template
         run: cfn-lint template.yaml
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Builds the still-client wheel with a hash-locked setuptools (no build isolation, so
+      # nothing unpinned is fetched), then installs it into a clean venv that has only the
+      # hash-locked runtime deps, and imports it from outside the checkout.
+      - name: Build wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt
+          "$RUNNER_TEMP/build/bin/pip" wheel --no-deps --no-build-isolation -w dist .
+      - name: Install in a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --require-hashes --only-binary :all: -r requirements-client.txt
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --no-index dist/still_client-1.0.0-py3-none-any.whl
+      - name: Smoke test
+        working-directory: ${{ runner.temp }}
+        run: "\"$RUNNER_TEMP/clean/bin/python\" \"$GITHUB_WORKSPACE/scripts/check_client_install.py\""

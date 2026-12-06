@@ -1,0 +1,3 @@
+# Runtime deps of still-client, for the CI clean-venv install. Regenerate like requirements-dev.txt.
+jsonschema==4.26.0
+rfc3339-validator==0.1.4
