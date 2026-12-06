@@ -59,6 +59,29 @@ Rules:
                   - https://lite.triaxisventures.com/api/stack/results
                 - !Ref AxxessStackResultsUrl
         AssertDescription: A staging stack must not use a production AXXESS stack results URL
+  # AXXESS staging moves from Vercel to Render (AXXESS render.yaml, services *-staging). A staging
+  # stack may target those hosts; a production stack must not, or real leads would land in staging.
+  # Render may suffix an onrender.com name that is already taken: check the service URL and update
+  # this list if it differs.
+  ProductionNeverTargetsStagingAxxess:
+    RuleCondition: !Equals [!Ref Stage, prod]
+    Assertions:
+      - Assert:
+          Fn::Not:
+            - Fn::Contains:
+                - - https://axxess-landing-staging.onrender.com/api/agents/mcp
+                  - https://axxess-investor-staging.onrender.com/api/agents/mcp
+                  - https://axxess-lite-staging.onrender.com/api/agents/mcp
+                - !Ref AxxessMcpUrl
+        AssertDescription: A production stack must not use a Render staging AXXESS MCP URL
+      - Assert:
+          Fn::Not:
+            - Fn::Contains:
+                - - https://axxess-landing-staging.onrender.com/api/stack/results
+                  - https://axxess-investor-staging.onrender.com/api/stack/results
+                  - https://axxess-lite-staging.onrender.com/api/stack/results
+                - !Ref AxxessStackResultsUrl
+        AssertDescription: A production stack must not use a Render staging AXXESS stack results URL
   StackResultsNeedsBothValues:
     Assertions:
       - Assert: !Or

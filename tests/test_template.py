@@ -40,6 +40,28 @@ def test_staging_is_refused_for_every_production_axxess_url():
         assert f"https://{host}.triaxisventures.com/api/agents/mcp" in urls
 
 
+RENDER_STAGING = ("axxess-landing-staging", "axxess-investor-staging", "axxess-lite-staging")
+
+
+def test_production_is_refused_for_every_render_staging_axxess_url():
+    rule = template()["Rules"]["ProductionNeverTargetsStagingAxxess"]
+    assert rule["RuleCondition"] == {"Fn::Equals": [{"Ref": "Stage"}, "prod"]}
+    mcp_urls, mcp_target = rule["Assertions"][0]["Assert"]["Fn::Not"][0]["Fn::Contains"]
+    results_urls, results_target = rule["Assertions"][1]["Assert"]["Fn::Not"][0]["Fn::Contains"]
+    assert mcp_target == {"Ref": "AxxessMcpUrl"}
+    assert results_target == {"Ref": "AxxessStackResultsUrl"}
+    for name in RENDER_STAGING:
+        assert f"https://{name}.onrender.com/api/agents/mcp" in mcp_urls
+        assert f"https://{name}.onrender.com/api/stack/results" in results_urls
+
+
+def test_render_staging_hosts_are_not_refused_for_staging():
+    rule = template()["Rules"]["StagingNeverTargetsProductionAxxess"]
+    for assertion in rule["Assertions"]:
+        urls = assertion["Assert"]["Fn::Not"][0]["Fn::Contains"][0]
+        assert not any("onrender.com" in url for url in urls)
+
+
 def test_no_em_dashes_anywhere():
     assert "—" not in TEMPLATE_PATH.read_text(encoding="utf-8")
 
