@@ -142,6 +142,10 @@ the release notes give the exact line:
 still-client @ https://github.com/axxess-triaxis/STILL/releases/download/still-client-v1.0.0/still_client-1.0.0-py3-none-any.whl     --hash=sha256:<from SHA256SUMS>
 ```
 
+A hash-locked file must also pin and hash the wheel's own dependencies (`jsonschema` and its
+dependencies, plus `boto3` with the `aws` extra). `uv pip compile --generate-hashes` with the
+wheel URL as an input resolves and hashes all of them.
+
 Installing from git at the tag (`still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0`)
 also works, but pip cannot hash-check it.
 
