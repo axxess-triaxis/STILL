@@ -13,26 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The suite's shared Python CI (plan step 13): hash-locked wheels-only install, src on
+  # PYTHONPATH, pytest, then the SAM template lint.
   pytest:
-    name: pytest
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-      # Locked, hash-checked wheels only: no setup scripts run. STILL itself is not installed;
-      # tests/conftest.py puts src/ on the path.
-      - name: Install
-        run: |
-          pip install --require-hashes --only-binary :all: -r requirements-dev.txt
-      - name: Tests
-        run: pytest -q
-      - name: Lint SAM template
-        run: cfn-lint template.yaml
+    uses: axxess-triaxis/axxess-workflows/.github/workflows/python-ci.yml@a682b6fdecb6e1a4b90581b9b7222478810ad1b0
+    with:
+      extra-command: cfn-lint template.yaml
 
   package:
     name: package
@@ -59,3 +45,15 @@ jobs:
       - name: Smoke test
         working-directory: ${{ runner.temp }}
         run: "\"$RUNNER_TEMP/clean/bin/python\" \"$GITHUB_WORKSPACE/scripts/check_client_install.py\""
+
+  # RepoWatch on this repo, report-only (plan step 13). The summary is in the job summary and the
+  # full report in the run artifact; a fail-on gate comes later.
+  repowatch:
+    uses: axxess-triaxis/axxess-workflows/.github/workflows/repowatch.yml@a682b6fdecb6e1a4b90581b9b7222478810ad1b0
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    with:
+      repos: ${{ github.event.repository.name }}
