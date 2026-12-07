@@ -13,7 +13,8 @@ products changes when a new one joins.
    version (`.v2`), published alongside the old one until consumers move.
 3. `pytest` fails if a registered event has no schema or a schema is not registered.
 4. Release a new `still-client` (see the README). In the product, depend on
-   `still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v<version>` and call
+   the release wheel (`still-client @ https://github.com/axxess-triaxis/STILL/releases/download/still-client-v<version>/still_client-<version>-py3-none-any.whl`
+   with its `--hash` from the release notes) and call
    `still_client.emit(source, type, data, key=...)`
    where `key` identifies the product's own item (so retries dedupe). Set
    `STILL_EVENT_BUS_ARN` and attach the stack's `ProducerPolicyArn` to its role.

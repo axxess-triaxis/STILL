@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 samconfig.toml
 *.egg-info/
+build/
+dist/

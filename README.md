@@ -134,18 +134,27 @@ Adding a product: see [docs/ADDING_A_PRODUCT.md](docs/ADDING_A_PRODUCT.md).
 ## still-client
 
 The contract ships as a Python package, so products depend on it instead of copying
-files. Pin it by tag:
+files. Each `still-client-v*` tag has a GitHub Release with the wheel and `SHA256SUMS`. Pin
+the wheel by URL and hash, so hash-locked, wheels-only installs (and images without git) work;
+the release notes give the exact line:
 
 ```
-still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0
+still-client @ https://github.com/axxess-triaxis/STILL/releases/download/still-client-v1.0.0/still_client-1.0.0-py3-none-any.whl     --hash=sha256:<from SHA256SUMS>
 ```
+
+A hash-locked file must also pin and hash the wheel's own dependencies (`jsonschema` and its
+dependencies, plus `boto3` with the `aws` extra). `uv pip compile --generate-hashes` with the
+wheel URL as an input resolves and hashes all of them.
+
+Installing from git at the tag (`still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0`)
+also works, but pip cannot hash-check it.
 
 ```python
 from still_client import emit, validate
 emit("triaxis.callismatic", "lead.triaged.v1", data, key=source_ref)  # no-op unless STILL_EVENT_BUS_ARN
 ```
 
-Add the `aws` extra (`still-client[aws] @ git+...`) if the product does not already have
+Add the `aws` extra (`still-client[aws] @ ...`) if the product does not already have
 boto3. A contract test in the product can call `still_client.build(...)` or `validate(...)`
 on what it emits, against the schemas in the installed package, instead of keeping its own
 fixture. The STILL service imports the same package in place (`src/still_client` is inside
@@ -153,7 +162,10 @@ the Lambda's `CodeUri: src/`), and `still.envelope` / `still.emit` still work as
 
 Releasing: bump `version` in `pyproject.toml` and `__version__` in
 `src/still_client/__init__.py`, merge, then push tag `still-client-v<version>`. The
-`still-client release check` workflow installs from that tag into a clean venv. A schema
+`still-client release` workflow installs from that tag into a clean venv, then builds the
+wheel, smoke-tests it and publishes the GitHub Release. An existing release is never replaced,
+because products pin its hash; for a tag pushed before this workflow, run it by hand with the
+tag name. A schema
 change is a new release; products move by bumping their pin.
 
 ## Repo layout
