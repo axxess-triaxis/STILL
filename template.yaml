@@ -209,6 +209,9 @@ Resources:
     Properties:
       Description: Turns Callismatic lead and Omnidamus completion events into AXXESS tasks
       Handler: still.handlers.axxess_handler
+      # Up to three AXXESS calls in sequence (upsert_lead, log_conversation, create_task), each allowed
+      # 20 s, so the function needs more than the 30 s global default to reach create_task.
+      Timeout: 90
       Environment:
         Variables:
           AXXESS_MCP_URL: !Ref AxxessMcpUrl

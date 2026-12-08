@@ -302,9 +302,18 @@ def test_a_failed_task_after_the_lead_is_retried_without_losing_the_event(lead_s
     assert tools_called(axxess).count("upsert_lead") == 2
 
 
-def test_a_tool_refusal_on_the_lead_is_not_swallowed(lead_sync):
+def test_a_refusal_on_the_lead_still_creates_the_task(lead_sync, capsys):
     deliver, axxess, store = lead_sync
     axxess["by_tool"]["log_conversation"] = {"error": {"code": -32602, "message": "summary is required."}}
+    outcome = deliver(lead_data())
+    assert tools_called(axxess) == ["upsert_lead", "log_conversation", "create_task"]
+    assert outcome["outcome"].startswith(f"lead:{LEAD_ID},task:")
+    assert "lead_sync_refused" in capsys.readouterr().out
+
+
+def test_a_retryable_lead_error_is_not_swallowed(lead_sync):
+    deliver, axxess, store = lead_sync
+    axxess["by_tool"]["log_conversation"] = {"error": {"code": -32603, "message": "internal error"}}
     with pytest.raises(AxxessError):
         deliver(lead_data())
     assert "create_task" not in tools_called(axxess)

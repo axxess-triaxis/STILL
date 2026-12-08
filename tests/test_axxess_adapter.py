@@ -102,3 +102,12 @@ def test_no_bypass_header_unless_configured(fake_axxess):
 def test_bypass_header_sent_when_configured(fake_axxess):
     AxxessMcpClient(fake_axxess["url"], "k", bypass_secret="staging-value").call_tool("create_task", {"title": "T"}, "x")
     assert fake_axxess["requests"][0]["bypass"] == "staging-value"
+
+
+def test_a_long_source_ref_gets_a_distinct_bounded_external_id():
+    short = axxess.callismatic_external_id("msg-0001")
+    assert short == "callismatic:msg-0001"
+    first = axxess.callismatic_external_id("v" * 300 + "a")
+    second = axxess.callismatic_external_id("v" * 300 + "b")
+    assert first != second
+    assert len(first) <= axxess.EXTERNAL_ID_LIMIT and first.startswith("callismatic:sha256:")

@@ -7,6 +7,7 @@ pending_approval instead of running; create_task is auto.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -90,10 +91,22 @@ def conversation_arguments(envelope: dict, lead_id: str) -> dict:
         "channel": CONVERSATION_CHANNEL.get(data.get("channel") or "unknown", "other"),
         "direction": "inbound",
         "source": "callismatic",
-        "externalId": f"callismatic:{data['source_ref']}"[:200],
+        "externalId": callismatic_external_id(data["source_ref"]),
         "summary": summary,
         "occurredAt": data["triaged_at"],
     }
+
+
+EXTERNAL_ID_LIMIT = 200
+
+
+def callismatic_external_id(source_ref: str) -> str:
+    """The log_conversation externalId for a Callismatic item. A reference too long for AXXESS's limit
+    becomes a SHA-256 digest of the whole reference, so two long references never collide."""
+    external_id = f"callismatic:{source_ref}"
+    if len(external_id) <= EXTERNAL_ID_LIMIT:
+        return external_id
+    return f"callismatic:sha256:{hashlib.sha256(source_ref.encode()).hexdigest()}"
 
 
 OMNIDAMUS_CHANNEL = {"sms_rcs": "sms", "whatsapp": "whatsapp", "email": "email"}

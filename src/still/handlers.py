@@ -121,6 +121,7 @@ def _sync_lead(client: axxess.AxxessMcpClient, env: dict, ids: dict,
     upsert = upsert_arguments(env)
     if upsert is None:
         return None
+    lead_id = None
     try:
         lead = client.call_tool("upsert_lead", upsert, f"{env['id']}:lead")
         lead_id = lead.get("leadId")
@@ -131,7 +132,11 @@ def _sync_lead(client: axxess.AxxessMcpClient, env: dict, ids: dict,
         if error.code in axxess.LEAD_SYNC_UNAVAILABLE_CODES:
             log(outcome="lead_sync_unavailable", code=error.code, **ids)
             return None
-        raise
+        if error.retryable:
+            raise
+        # A refusal that a retry would repeat (a bad lead field, say) must not cost the founder the task:
+        # log it and go on to create_task, with the lead if upsert_lead got that far.
+        log(outcome="lead_sync_refused", code=error.code, error=str(error), **ids)
     return lead_id
 
 
