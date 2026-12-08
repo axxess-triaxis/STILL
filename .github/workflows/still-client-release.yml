@@ -1,0 +1,109 @@
+name: still-client release
+
+# When a still-client-v* tag is pushed (or named in a manual run, for a tag that already exists):
+# 1. prove that products can install it from git at that tag, into a clean venv;
+# 2. build the wheel from the tag with the hash-locked setuptools, smoke-test it in a clean venv,
+#    and publish it as a GitHub Release with SHA256SUMS.
+# Products pin the release wheel by URL and sha256 in their hash-locked, wheels-only requirements
+# (pip cannot hash a git install, and the Lambda base image has no git). A release that already
+# exists is never replaced: that would change the hash products pin.
+on:
+  push:
+    tags: ["still-client-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing still-client-v* tag to publish
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: still-client-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  install-from-tag:
+    name: install-from-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: |
+          [[ "$TAG" =~ ^still-client-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a still-client-vX.Y.Z tag: $TAG"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install from git at the tag
+        env:
+          SPEC: still-client @ git+https://github.com/${{ github.repository }}@${{ env.TAG }}
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt -r requirements-client.txt
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --no-build-isolation "$SPEC"
+      - name: Smoke test
+        working-directory: ${{ runner.temp }}
+        run: "\"$RUNNER_TEMP/clean/bin/python\" \"$GITHUB_WORKSPACE/scripts/check_client_install.py\""
+
+  release:
+    name: release
+    needs: install-from-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Refuse to replace an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists; products pin its wheel hash, so it is never replaced"
+            exit 1
+          fi
+      - name: Build the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt
+          "$RUNNER_TEMP/build/bin/pip" wheel --no-deps --no-build-isolation -w dist .
+          version="${TAG#still-client-v}"
+          test -f "dist/still_client-$version-py3-none-any.whl" || { ls dist; echo "::error::wheel version does not match $TAG"; exit 1; }
+          (cd dist && sha256sum ./*.whl > SHA256SUMS && cat SHA256SUMS)
+      - name: Smoke test the wheel in a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --require-hashes --only-binary :all: -r requirements-client.txt
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --no-index dist/*.whl
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/clean/bin/python" "$GITHUB_WORKSPACE/scripts/check_client_install.py"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(cut -d' ' -f1 dist/SHA256SUMS)
+          whl=$(basename dist/*.whl)
+          {
+            echo "still-client ${TAG#still-client-v}: the STILL event contract (envelope, schemas, registry, emit)."
+            echo
+            echo "Pin it in a hash-locked requirements file:"
+            echo
+            echo '```'
+            echo "still-client @ https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$whl \\"
+            echo "    --hash=sha256:$sha"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" dist/*.whl dist/SHA256SUMS

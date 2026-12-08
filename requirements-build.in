@@ -1,0 +1,2 @@
+# Build and clean-venv inputs for the CI "package" job. Regenerate like requirements-dev.txt.
+setuptools==80.9.0

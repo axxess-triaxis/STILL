@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The suite's shared Python CI (plan step 13): hash-locked wheels-only install, src on
+  # PYTHONPATH, pytest, then the SAM template lint.
+  pytest:
+    uses: axxess-triaxis/axxess-workflows/.github/workflows/python-ci.yml@v1.0.0
+    with:
+      extra-command: cfn-lint template.yaml
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Builds the still-client wheel with a hash-locked setuptools (no build isolation, so
+      # nothing unpinned is fetched), then installs it into a clean venv that has only the
+      # hash-locked runtime deps, and imports it from outside the checkout.
+      - name: Build wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt
+          "$RUNNER_TEMP/build/bin/pip" wheel --no-deps --no-build-isolation -w dist .
+      - name: Install in a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --require-hashes --only-binary :all: -r requirements-client.txt
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --no-index dist/still_client-1.0.0-py3-none-any.whl
+      - name: Smoke test
+        working-directory: ${{ runner.temp }}
+        run: "\"$RUNNER_TEMP/clean/bin/python\" \"$GITHUB_WORKSPACE/scripts/check_client_install.py\""
+
+  # RepoWatch on this repo, report-only (plan step 13). The summary is in the job summary and the
+  # full report in the run artifact; a fail-on gate comes later.
+  repowatch:
+    uses: axxess-triaxis/axxess-workflows/.github/workflows/repowatch.yml@v1.0.0
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    with:
+      repos: ${{ github.event.repository.name }}

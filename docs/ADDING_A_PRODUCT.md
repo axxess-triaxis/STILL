@@ -6,13 +6,16 @@ products changes when a new one joins.
 ## To produce events
 
 1. Pick a source name `triaxis.<product>` and add the product to
-   `src/still/registry.json` with the event types it produces.
+   `src/still_client/registry.json` with the event types it produces.
 2. Add one JSON Schema per event type at
-   `src/still/schemas/triaxis.<product>/<event>.v<N>.json`. Event names are lower-case
+   `src/still_client/schemas/triaxis.<product>/<event>.v<N>.json`. Event names are lower-case
    dotted, past tense, versioned: `booking.confirmed.v1`. A breaking change is a new
    version (`.v2`), published alongside the old one until consumers move.
 3. `pytest` fails if a registered event has no schema or a schema is not registered.
-4. In the product, copy `src/still/emit.py` and call `emit(source, type, data, key=...)`
+4. Release a new `still-client` (see the README). In the product, depend on
+   the release wheel (`still-client @ https://github.com/axxess-triaxis/STILL/releases/download/still-client-v<version>/still_client-<version>-py3-none-any.whl`
+   with its `--hash` from the release notes) and call
+   `still_client.emit(source, type, data, key=...)`
    where `key` identifies the product's own item (so retries dedupe). Set
    `STILL_EVENT_BUS_ARN` and attach the stack's `ProducerPolicyArn` to its role.
    Products outside AWS (AXXESS on Vercel) need an IAM role or user with that policy.
