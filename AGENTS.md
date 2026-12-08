@@ -18,7 +18,7 @@ STILL lets Triaxis Ventures' products talk to each other: products publish versi
 ## Commands
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt   # hash lock for x86_64 Linux, Python 3.12; on Windows use the editable install in README.md ("Run the tests")
 PYTHONPATH=src python -m pytest -q
 cfn-lint template.yaml
 ```
