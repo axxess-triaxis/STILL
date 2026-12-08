@@ -25,13 +25,13 @@ cfn-lint template.yaml
 
 ## CI
 
-`ci.yml` calls the shared `axxess-workflows` Python CI (pytest plus `cfn-lint template.yaml`) and builds and installs the `still-client` wheel in a clean venv; CodeQL on push.
+`ci.yml` runs the shared `axxess-workflows` Python CI (pytest plus `cfn-lint template.yaml`), a `package` job that builds the `still-client` wheel and smoke-tests it in a clean venv, and a report-only RepoWatch job. `codeql.yml` runs CodeQL on pull requests and pushes to `main`, weekly, and on demand.
 
 ## Rules
 
 - The event envelope is a versioned contract used by every product: add fields compatibly, and bump the version for breaking changes.
 - Adapters must stay idempotent (see `tests/test_idempotency.py`).
-- Requirement files are hash-pinned and compiled from the `.in` files.
+- The root `requirements-*.txt` locks are hash-pinned and compiled from the matching `requirements-*.in` files. `src/requirements.txt` is a hand-maintained input pulled in with `-r`, not generated output.
 - Ask before deploying or changing `template.yaml`.
 - Never commit secrets, tokens or `.env` files; document new variables by name only.
 - Keep changes small and focused; match the style of the surrounding code.
