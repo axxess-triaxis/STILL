@@ -3,7 +3,7 @@
 # builds. Products install it pinned by tag:
 #   pip install "still-client @ git+https://github.com/axxess-triaxis/STILL@still-client-v1.0.0"
 [build-system]
-requires = ["setuptools==80.9.0"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
