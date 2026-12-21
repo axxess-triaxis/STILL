@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from cfnlint.decode import decode
 
@@ -59,7 +60,7 @@ def test_render_staging_hosts_are_not_refused_for_staging():
     rule = template()["Rules"]["StagingNeverTargetsProductionAxxess"]
     for assertion in rule["Assertions"]:
         urls = assertion["Assert"]["Fn::Not"][0]["Fn::Contains"][0]
-        assert not any("onrender.com" in url for url in urls)
+        assert not any(urlsplit(url).hostname.endswith(".onrender.com") for url in urls)
 
 
 def test_no_em_dashes_anywhere():
